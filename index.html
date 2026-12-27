@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jodhpur City Drive — Prototype</title>
+<style>
+:root{--panel:rgba(8,15,24,.82);--line:rgba(255,255,255,.18);--gold:#f4c66a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#91b6c9;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:9px 11px;backdrop-filter:blur(8px);box-shadow:0 5px 20px #0003}
+#brand{font-weight:800;font-size:14px;letter-spacing:.2px}#sub{font-size:11px;color:#cbd5e1;margin-top:2px}
+#areaBox{pointer-events:auto;max-width:48%;}select,button{font:inherit;color:#fff;background:#172536;border:1px solid var(--line);border-radius:9px;padding:9px}
+select{max-width:100%;font-size:12px}
+#mode{pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+button{cursor:pointer;font-weight:650;font-size:12px}button.active{background:#a96723;border-color:#ffd27b}
+#help{position:fixed;left:10px;bottom:10px;max-width:min(330px,65vw);font-size:11px;line-height:1.35;color:#e2e8f0}
+#status{color:var(--gold);font-weight:700;font-size:12px;margin-top:3px}
+#touch{position:fixed;bottom:15px;right:12px;display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:6px;touch-action:none}
+.ctrl{border-radius:15px;background:#101d2bd9;border:1px solid #ffffff45;font-size:21px;display:grid;place-items:center;user-select:none;touch-action:none}
+.ctrl:active{background:#9a6328}
+#touch .empty{visibility:hidden}
+#look{position:fixed;right:12px;top:100px;font-size:10px;max-width:135px;text-align:right;color:#fff;background:#101d2bbd;padding:7px 9px;border-radius:9px}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#111d2bee;padding:10px 14px;border-radius:12px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+@media(min-width:800px){#touch{opacity:.75}#help{max-width:420px;font-size:12px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="top">
+  <div class="panel"><div id="brand">🏜️ JODHPUR CITY DRIVE</div><div id="sub">Mobile-ready 3D city prototype</div><div id="status">Mode: Car · Area: Jalori Gate</div></div>
+  <div id="areaBox" class="panel"><div style="font-size:10px;color:#cbd5e1;margin-bottom:5px">EXPLORE AREA</div><select id="area">
+    <option>Jalori Gate</option><option>Sardarpura</option><option>Ratanada</option><option>Paota</option><option>Clock Tower / Ghanta Ghar</option><option>Soorsagar</option><option>Mandore</option><option>Shastri Nagar</option><option>Chopasni Road</option><option>Pal Road</option><option>Basni</option><option>AIIMS Jodhpur</option><option>Umaid Heritage</option><option>Railway Station</option>
+  </select></div>
+  <div id="mode"><button id="car" class="active">🚗 Car</button><button id="walk">🚶 Walk</button><button id="reset">↺ Reset</button></div>
+</div>
+<div id="look">Drag screen to look around<br>Use controls to move</div>
+<div id="help" class="panel">Prototype controls: <b>WASD / arrow keys</b> to move · <b>drag</b> to look · on mobile use the arrows. Choose an area above to load its themed district.</div>
+<div id="touch">
+  <div class="empty"></div><div class="ctrl" data-key="forward">▲</div><div class="empty"></div>
+  <div class="ctrl" data-key="left">◀</div><div class="ctrl" data-key="back">▼</div><div class="ctrl" data-key="right">▶</div>
+</div>
+<div id="toast"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const mount=document.getElementById('game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9dc3d3); scene.fog=new THREE.Fog(0x9dc3d3,95,260);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe7f4ff,0x89715a,2.0));
+const sun=new THREE.DirectionalLight(0xffedcf,2.3);sun.position.set(-50,90,45);sun.castShadow=true;scene.add(sun);
+const mats={road:new THREE.MeshStandardMaterial({color:0x42464a,roughness:1}),side:new THREE.MeshStandardMaterial({color:0xcbbda4}),sand:new THREE.MeshStandardMaterial({color:0xd7c39d}),white:new THREE.MeshStandardMaterial({color:0xe8dfcc}),blue:new THREE.MeshStandardMaterial({color:0x5687a1}),pink:new THREE.MeshStandardMaterial({color:0xc77c65}),stone:new THREE.MeshStandardMaterial({color:0xb9a184}),green:new THREE.MeshStandardMaterial({color:0x4f7650}),dark:new THREE.MeshStandardMaterial({color:0x26323b}),glass:new THREE.MeshStandardMaterial({color:0x91b8c5,roughness:.25})};
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),mats.sand);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+let district=new THREE.Group();scene.add(district);
+function box(parent,x,y,z,sx,sy,sz,mat){let m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function makeDistrict(name){
+ scene.remove(district);district=new THREE.Group();scene.add(district);
+ // A stylised, generated street grid. It is not a surveyed copy of Jodhpur's road geometry.
+ const roadW=11, block=34, span=5;
+ for(let i=-span;i<=span;i++){
+   box(district,i*block,-.02,0,roadW,.12,320,mats.road);
+   box(district,0,-.015,i*block,320,.12,roadW,mats.road);
+   // sidewalks
+   box(district,i*block+roadW/2+1,.02,0,2,.18,320,mats.side);
+   box(district,i*block-roadW/2-1,.02,0,2,.18,320,mats.side);
+   box(district,0,.02,i*block+roadW/2+1,320,.18,2,mats.side);
+   box(district,0,.02,i*block-roadW/2-1,320,.18,2,mats.side);
+ }
+ const palettes=name.includes('Sardarpura')?[mats.white,mats.stone,mats.pink]:name.includes('Clock')||name.includes('Jalori')?[mats.blue,mats.pink,mats.white,mats.stone]:[mats.sand,mats.white,mats.stone,mats.blue];
+ for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++){
+   if(Math.abs(x)%1===0 && Math.abs(z)%1===0){
+    const cx=x*block+block/2, cz=z*block+block/2;
+    const w=15+((x*7+z*11+50)%9), d=15+((x*13+z*5+70)%8), h=8+((x*17+z*9+90)%22);
+    let mat=palettes[Math.abs(x*3+z*5)%palettes.length];
+    box(district,cx,h/2,cz,w,h,d,mat);
+    // roof parapet and small windows on visible faces
+    box(district,cx,h+.35,cz,w+.5,.7,d+.5,mats.stone);
+    for(let yy=2.5;yy<h-1;yy+=3.2){
+      for(let xx=-w/2+2;xx<w/2-1;xx+=4.2){
+        box(district,cx+xx,yy,cz-d/2-.06,1.25,1.5,.12,mats.glass);
+      }
+    }
+    // occasional rooftop water tanks
+    if((x+z)%3===0)box(district,cx+2,h+1.2,cz+1,2.2,2.4,2.2,mats.dark);
+   }
+ }
+ // landmark gateway near centre
+ if(name==='Jalori Gate'||name==='Clock Tower / Ghanta Ghar'){
+   box(district,0,4,-23,17,8,3,mats.pink);
+   box(district,0,3.3,-21.3,5,6.6,1.2,mats.dark);
+   box(district,-6,8.7,-23,2,1.4,3,mats.white);box(district,6,8.7,-23,2,1.4,3,mats.white);
+ }
+ // trees in some sidewalk corners
+ for(let i=0;i<18;i++){let x=((i*37)%260)-130,z=((i*61)%260)-130; if(Math.abs(x%34)<8||Math.abs(z%34)<8)continue;
+   let trunk=box(district,x,1.6,z,1,3.2,1,mats.stone);let crown=new THREE.Mesh(new THREE.SphereGeometry(2.6,8,7),mats.green);crown.position.set(x,4,z);district.add(crown);
+ }
+}
+makeDistrict('Jalori Gate');
+const vehicle=new THREE.Group();scene.add(vehicle);
+const body=box(vehicle,0,.85,0,2.2,1.05,4.1,new THREE.MeshStandardMaterial({color:0xc83428,metalness:.25,roughness:.45}));
+box(vehicle,0,1.55,-.25,1.8,.75,2.1,mats.glass);
+for(let x of [-1.15,1.15])for(let z of [-1.35,1.35]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.22,16),mats.dark);w.rotation.z=Math.PI/2;w.position.set(x,.48,z);vehicle.add(w)}
+const avatar=new THREE.Group();scene.add(avatar);
+box(avatar,0,1,0,.65,1.5,.45,new THREE.MeshStandardMaterial({color:0x2f5d8c}));
+let head=new THREE.Mesh(new THREE.SphereGeometry(.32,12,10),new THREE.MeshStandardMaterial({color:0xd7a47d}));head.position.y=2;avatar.add(head);avatar.visible=false;
+let isCar=true, yaw=0, speed=0, keys={}, drag=null;
+const player=new THREE.Vector3(0,0,18);
+function sync(){let obj=isCar?vehicle:avatar;obj.position.set(player.x,0,player.z);obj.rotation.y=yaw;vehicle.visible=isCar;avatar.visible=!isCar;camera.position.set(player.x+Math.sin(yaw)* (isCar?8:5),isCar?5.2:4.3,player.z+Math.cos(yaw)*(isCar?8:5));camera.lookAt(player.x, isCar?1.1:1.5,player.z);}
+sync();
+function setMode(car){isCar=car;document.getElementById('car').classList.toggle('active',car);document.getElementById('walk').classList.toggle('active',!car);document.getElementById('status').textContent=`Mode: ${car?'Car':'Walk'} · Area: ${document.getElementById('area').value}`;toast(car?'Car mode enabled':'Walking mode enabled');sync()}
+document.getElementById('car').onclick=()=>setMode(true);document.getElementById('walk').onclick=()=>setMode(false);
+document.getElementById('reset').onclick=()=>{player.set(0,0,18);yaw=0;speed=0;sync();toast('Returned to the area starting point')};
+document.getElementById('area').onchange=e=>{makeDistrict(e.target.value);player.set(0,0,18);yaw=0;speed=0;document.getElementById('status').textContent=`Mode: ${isCar?'Car':'Walk'} · Area: ${e.target.value}`;sync();toast(e.target.value+' loaded — stylised district prototype')};
+function toast(t){let el=document.getElementById('toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,1900)}
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('.ctrl').forEach(el=>{let k=el.dataset.key;el.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>keys[k]=false))});
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;drag={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-drag.x; yaw-=dx*.006;drag={x:e.clientX,y:e.clientY}});
+addEventListener('pointerup',()=>drag=null);
+let last=performance.now();
+function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;
+ let forward=keys.w||keys.arrowup||keys.forward, back=keys.s||keys.arrowdown||keys.back, left=keys.a||keys.arrowleft||keys.left, right=keys.d||keys.arrowright||keys.right;
+ let turn=(left?1:0)-(right?1:0);yaw+=turn*dt*(isCar?1.8:2.4);
+ let accel=(forward?1:0)-(back?1:0);let max=isCar?22:5.5;speed+=accel*dt*(isCar?15:9);speed*=Math.pow(.12,dt);speed=THREE.MathUtils.clamp(speed,-max*.45,max);
+ player.x-=Math.sin(yaw)*speed*dt;player.z-=Math.cos(yaw)*speed*dt;
+ // keep player in a broad playable district boundary
+ player.x=THREE.MathUtils.clamp(player.x,-145,145);player.z=THREE.MathUtils.clamp(player.z,-145,145);
+ sync();renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
